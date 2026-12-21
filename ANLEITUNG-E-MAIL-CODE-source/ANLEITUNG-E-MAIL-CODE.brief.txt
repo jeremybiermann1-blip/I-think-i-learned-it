@@ -1,0 +1,14 @@
+Ansprechender, teilbarer Leitfaden (Bericht) auf Deutsch: „Anmeldecode per E-Mail für Lost Places einrichten". Zielgruppe: Betreiber der Karte (Laie), der den 6-stelligen Anmeldecode wirklich per E-Mail verschicken will.
+
+Inhalt in 6 nummerierten Schritten, sachlich und gut lesbar, mit Zwischenüberschriften:
+
+1. Resend-Konto (Mailversender): resend.com → „Sign up" mit eigener E-Mail, kostenlos (100 Mails/Tag). Links „API Keys" → „Create API Key", Name z. B. lostplaces, Rechte „Sending access". Schlüssel (beginnt mit re_) kopieren – er wird nur einmal angezeigt.
+2. Absender-Adresse bestätigen: Resend → „Domains" → „Add Domain", eigene Domain eintragen (z. B. meine-domain.de). Resend zeigt DNS-Einträge (SPF/DKIM), die beim Domain-Anbieter eingetragen werden; nach ein paar Minuten „verified". Ohne eigene Domain: zum Testen onboarding@resend.dev als Absender – Mails gehen dann nur an die eigene Resend-Anmeldeadresse.
+3. Worker bei Cloudflare: dash.cloudflare.com → „Workers & Pages" → „Create" → „Create Worker", Name z. B. lostplaces-mail, deployen. „Edit code" → Beispielcode löschen → Inhalt der Datei mail-worker.js einfügen → „Deploy". Oben rechts steht die Adresse, z. B. https://lostplaces-mail.deinname.workers.dev.
+4. Variablen und Speicher: im Worker „Settings → Variables": RESEND_API_KEY (der re_-Schlüssel, als Secret), MAIL_FROM = Lost Places <no-reply@meine-domain.de>, ALLOWED_ORIGIN = https://jeremybiermann1-blip.github.io. „Settings → Bindings → Add → KV namespace": Namespace codes anlegen, Binding-Name CODE_KV. Danach neu deployen.
+5. Adresse in die App: in index.html vor <script src="app.js"> diese Zeile: <script>window.LP_MAIL_API = 'https://lostplaces-mail.deinname.workers.dev';</script> — speichern, hochladen.
+6. Testen: „Konto erstellen" → E-Mail + Passwort → „Code schicken". Die Mail mit dem 6-stelligen Code kommt an, der „Demo-Code" im Fenster verschwindet. Code eingeben → Konto ist da.
+
+Danach ein Abschnitt „Wenn etwas nicht klappt" mit drei Fällen: Keine Mail → Resend „Logs" prüfen (evtl. Spam). „Der Mailversand ist gerade nicht erreichbar" → Worker-Adresse falsch oder Worker nicht deployt. „Mailversand nicht eingerichtet" → RESEND_API_KEY fehlt.
+
+Abschluss: kurzer Hinweis, dass der Code 15 Minuten gilt, nur einmal gültig ist, und dass die App den Code ersatzweise im Fenster zeigt, wenn der Worker nicht erreichbar ist. Titel: „Anmeldecode per E-Mail". Untertitel: „Lost Places – Karte · Anleitung für den Betreiber". Keine erfundenen Namen, keine Preise, keine Platzhalter außer den genannten Beispiel-Adressen.

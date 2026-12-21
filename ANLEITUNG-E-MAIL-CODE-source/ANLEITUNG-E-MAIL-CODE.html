@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="de" data-accent="indigo" data-look="editorial" data-design="report-journal">
+<head>
+<meta charset="utf-8">
+<title>Anmeldecode per E-Mail</title>
+<link rel="stylesheet" href="system.css">
+</head>
+<body class="doc">
+
+<div class="doc-head">
+  <div>
+    <p class="kicker">Lost Places – Karte</p>
+    <h1>Anmeldecode per E-Mail</h1>
+  </div>
+  <div class="meta">Lost Places – Karte · Anleitung für den Betreiber<br>20. Dezember 2026</div>
+</div>
+
+<p class="lead">Die Karte soll beim Erstellen eines Kontos einen 6-stelligen Code per E-Mail verschicken, statt ihn nur im Fenster anzuzeigen. Diese Anleitung führt in sechs Schritten durch die Einrichtung: vom Mailversender Resend über einen Cloudflare-Worker bis zur fertigen Anmeldung. Vorkenntnisse sind nicht nötig.</p>
+
+<div class="summary-band">
+  <p class="lead">Was Sie einrichten: ein Resend-Konto als Versender, eine bestätigte Absender-Adresse, einen Worker bei Cloudflare und zwei Zeilen in der App.</p>
+  <div class="tiles">
+    <div class="tile"><span class="value">6</span><span class="label">Schritte bis zur ersten Testmail</span></div>
+    <div class="tile"><span class="value">100</span><span class="label">Mails pro Tag im kostenlosen Resend-Konto</span></div>
+    <div class="tile"><span class="value">15</span><span class="label">Minuten gilt der 6-stellige Code</span></div>
+  </div>
+</div>
+
+<h2>Schritt 1 – Resend-Konto anlegen und API-Schlüssel erzeugen</h2>
+<p>Resend ist der Dienst, der die Mails tatsächlich verschickt. Sie brauchen dort ein Konto und einen Schlüssel, mit dem der Worker Mails absenden darf.</p>
+<ol class="steps">
+  <li><b>Konto anlegen.</b> Auf <b>resend.com</b> auf „Sign up“ klicken und sich mit einer eigenen E-Mail-Adresse registrieren. Das Konto ist kostenlos und umfasst <b>100 Mails pro Tag</b>.</li>
+  <li><b>Schlüssel erstellen.</b> Im Menü „API Keys“ öffnen und „Create API Key“ wählen. Als Namen z. B. <b>lostplaces</b> eintragen.</li>
+  <li><b>Rechte wählen.</b> Als Berechtigung „Sending access“ einstellen – der Schlüssel darf dann nur Mails senden.</li>
+  <li><b>Schlüssel kopieren.</b> Der Schlüssel beginnt mit <b>re_</b> und wird <b>nur einmal</b> angezeigt. Sofort kopieren und sicher ablegen; später ist er nicht mehr sichtbar.</li>
+</ol>
+
+<h2>Schritt 2 – Absender-Adresse bestätigen</h2>
+<p>Der Absender muss bei Resend nachweislich Ihnen gehören. Dafür bestätigen Sie entweder eine eigene Domain oder nutzen zum Testen die Resend-Adresse.</p>
+<h3>Mit eigener Domain (empfohlen)</h3>
+<ol class="steps">
+  <li>In Resend „Domains“ öffnen und „Add Domain“ klicken.</li>
+  <li>Die eigene Domain eintragen, z. B. <b>meine-domain.de</b>.</li>
+  <li>Resend zeigt danach DNS-Einträge an (SPF und DKIM). Diese Einträge beim Anbieter der Domain eintragen – dort, wo die Domain verwaltet wird.</li>
+  <li>Nach ein paar Minuten steht die Domain bei Resend auf „verified“. Erst dann dürfen Mails über diese Adresse verschickt werden.</li>
+</ol>
+<h3>Ohne eigene Domain (nur zum Testen)</h3>
+<p>Als Absender kann vorübergehend <b>onboarding@resend.dev</b> verwendet werden. Damit gehen Mails nur an die eigene Resend-Anmeldeadresse – für einen echten Betrieb reicht das nicht, es dient nur dem ersten Test.</p>
+
+<h2>Schritt 3 – Worker bei Cloudflare anlegen</h2>
+<p>Der Worker ist ein kleines Programm bei Cloudflare. Es nimmt die Anfrage der App entgegen und schickt über Resend die Mail mit dem Code.</p>
+<ol class="steps">
+  <li><b>Anmelden.</b> Auf <b>dash.cloudflare.com</b> anmelden und links „Workers &amp; Pages“ öffnen.</li>
+  <li><b>Worker erstellen.</b> Auf „Create“ und dann „Create Worker“ klicken. Als Namen z. B. <b>lostplaces-mail</b> eintragen und deployen.</li>
+  <li><b>Code einsetzen.</b> Auf „Edit code“ klicken, den Beispielcode komplett löschen und stattdessen den Inhalt der Datei <b>mail-worker.js</b> einfügen. Anschließend „Deploy“.</li>
+  <li><b>Adresse notieren.</b> Oben rechts steht die Adresse des Workers, z. B. <b>https://lostplaces-mail.deinname.workers.dev</b>. Diese Adresse wird in Schritt 5 gebraucht.</li>
+</ol>
+
+<h2>Schritt 4 – Variablen und Speicher einrichten</h2>
+<p>Der Worker muss wissen, mit welchem Schlüssel er sendet, von welcher Adresse die Mails kommen und welche Seite ihn aufrufen darf. Außerdem braucht er einen Speicher für die Codes.</p>
+<h3>Variablen</h3>
+<p>Im Worker „Settings → Variables“ öffnen und drei Variablen anlegen:</p>
+<table class="data">
+  <tr><th>Name</th><th>Wert</th><th>Art</th></tr>
+  <tr><td>RESEND_API_KEY</td><td>der re_-Schlüssel aus Schritt 1</td><td>als Secret</td></tr>
+  <tr><td>MAIL_FROM</td><td>Lost Places &lt;no-reply@meine-domain.de&gt;</td><td>Variable</td></tr>
+  <tr><td>ALLOWED_ORIGIN</td><td>https://jeremybiermann1-blip.github.io</td><td>Variable</td></tr>
+</table>
+<p>Der Schlüssel <b>RESEND_API_KEY</b> wird als <b>Secret</b> angelegt, damit er nicht im Code sichtbar ist.</p>
+<h3>Speicher für die Codes</h3>
+<ol class="steps">
+  <li>„Settings → Bindings → Add → KV namespace“ wählen.</li>
+  <li>Einen KV-Namespace mit dem Namen <b>codes</b> anlegen.</li>
+  <li>Als Binding-Name <b>CODE_KV</b> eintragen.</li>
+  <li>Danach den Worker <b>neu deployen</b>, damit Variablen und Speicher aktiv werden.</li>
+</ol>
+
+<h2>Schritt 5 – Adresse in die App eintragen</h2>
+<p>Jetzt erfährt die App, unter welcher Adresse der Worker erreichbar ist.</p>
+<ol class="steps">
+  <li>Die Datei <b>index.html</b> öffnen.</li>
+  <li>Direkt <b>vor</b> der Zeile <b>&lt;script src="app.js"&gt;&lt;/script&gt;</b> diese Zeile einfügen:
+    <div class="callout"><p><b>&lt;script&gt;window.LP_MAIL_API = 'https://lostplaces-mail.deinname.workers.dev';&lt;/script&gt;</b></p></div>
+  </li>
+  <li>Die Adresse dabei durch die eigene Worker-Adresse aus Schritt 3 ersetzen.</li>
+  <li>Speichern und die Datei hochladen.</li>
+</ol>
+
+<h2>Schritt 6 – Testen</h2>
+<ol class="steps">
+  <li>Auf der Seite „Konto erstellen“ wählen.</li>
+  <li>E-Mail-Adresse und Passwort eingeben.</li>
+  <li>Auf „Code schicken“ klicken.</li>
+  <li>Die Mail mit dem 6-stelligen Code kommt an. Der Hinweis „Demo-Code“ im Fenster verschwindet.</li>
+  <li>Den Code eingeben – das Konto ist angelegt.</li>
+</ol>
+
+<h2>Wenn etwas nicht klappt</h2>
+<table class="data">
+  <tr><th>Meldung / Beobachtung</th><th>Ursache</th><th>Was zu tun ist</th></tr>
+  <tr><td>Keine Mail kommt an</td><td>Mail wurde abgewiesen oder ist im Spam</td><td>Bei Resend „Logs“ prüfen, ob der Versand dort erscheint, und den Spam-Ordner kontrollieren.</td></tr>
+  <tr><td>„Der Mailversand ist gerade nicht erreichbar“</td><td>Die Worker-Adresse ist falsch oder der Worker ist nicht deployt</td><td>Adresse in <b>index.html</b> mit der Adresse aus Schritt 3 vergleichen und den Worker neu deployen.</td></tr>
+  <tr><td>„Mailversand nicht eingerichtet“</td><td>Der Schlüssel fehlt</td><td>Prüfen, ob die Variable <b>RESEND_API_KEY</b> im Worker als Secret angelegt ist, und neu deployen.</td></tr>
+</table>
+
+<div class="callout">
+  <p><b>Zum Schluss:</b> Der Code gilt <b>15 Minuten</b> und ist <b>nur einmal</b> gültig. Ist der Worker nicht erreichbar, zeigt die App den Code ersatzweise direkt im Fenster an, damit die Anmeldung trotzdem funktioniert.</p>
+</div>
+
+</body>
+</html>
