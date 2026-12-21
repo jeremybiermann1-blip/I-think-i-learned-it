@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lost Places · Karte</title>
+<link rel="stylesheet" href="assets/leaflet.css">
+<style>
+  :root {
+    --bg: #121417; --panel: #1b1e23; --panel-2: #22262c; --line: #2b3038; --line-soft: #23272d;
+    --ink: #e9ebee; --soft: #98a1ab; --faint: #6f7883;
+    --accent: #e07a3f; --accent-ink: #121417;
+    --radius: 12px; --radius-sm: 8px; --gap: 16px;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink); background: var(--bg);
+  }
+  a { color: var(--accent); }
+
+  /* ---------- Menü-Seite ---------- */
+  #home { min-height: 100%; display: flex; flex-direction: column; }
+  #home[hidden] { display: none; }
+  #home .top {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 18px 24px; border-bottom: 1px solid var(--line);
+  }
+  #home .top .brand { white-space: nowrap; }
+  .brand { font-size: 18px; font-weight: 700; letter-spacing: .01em; }
+  .brand span { color: var(--accent); }
+  .who { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--soft); }
+  .who b { color: var(--ink); font-weight: 600; }
+  .avatar {
+    width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--accent-ink);
+    display: grid; place-items: center; font-weight: 700; font-size: 13px;
+  }
+  #home main {
+    flex: 1; width: 100%; max-width: 980px; margin: 0 auto; padding: 56px 24px 64px;
+    display: flex; flex-direction: column; gap: 32px;
+  }
+  #home h1 { margin: 0; font-size: clamp(30px, 6vw, 52px); line-height: 1.08; letter-spacing: -.01em; max-width: 18ch; }
+  #home h1 em { color: var(--accent); font-style: normal; }
+  #home .lead { margin: 0; color: var(--soft); font-size: 17px; max-width: 52ch; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; }
+  .actions .btn { min-height: 52px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    border: 0; border-radius: 10px; padding: 11px 16px; font: inherit; font-weight: 600; cursor: pointer;
+    background: var(--accent); color: var(--accent-ink); text-decoration: none;
+    transition: filter .15s ease, transform .15s ease, background-color .15s ease, border-color .15s ease;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: translateY(1px); }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); font-weight: 500; }
+  .btn.ghost:hover { background: var(--panel-2); border-color: #3a4049; filter: none; }
+  .btn.small { padding: 7px 12px; font-size: 13px; border-radius: 9px; }
+  .btn.big { font-size: 16px; padding: 14px 22px; }
+  .btn.wide { width: 100%; }
+  .btn[disabled] { opacity: .5; cursor: not-allowed; }
+  .btn:focus-visible, .seg button:focus-visible, .row:focus-visible, select:focus-visible,
+  input:focus-visible, textarea:focus-visible, a:focus-visible, .chip:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .feature { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .feature h3 { margin: 0 0 6px; font-size: 15px; }
+  .feature p { margin: 0; color: var(--soft); font-size: 14px; }
+  #home footer { padding: 18px 24px; border-top: 1px solid var(--line); color: var(--soft); font-size: 12px; }
+
+  /* ---------- Karten-Ansicht ---------- */
+  #app { display: flex; height: 100%; min-height: 0; }
+  #app[hidden] { display: none; }
+  #side {
+    width: 340px; flex: 0 0 340px; background: var(--panel); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  #side header { padding: 16px 20px 12px; display: flex; flex-direction: column; gap: 6px; }
+  #side .brand { font-size: 17px; }
+  .side-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+  .sub { margin: 0; color: var(--soft); font-size: 13px; }
+  .controls { padding: 0 20px 12px; display: flex; flex-direction: column; gap: 12px; }
+  .seg { display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button {
+    flex: 1; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--soft);
+    font: inherit; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .seg button { transition: background-color .15s ease, color .15s ease; }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .filter-row { display: flex; gap: 8px; align-items: center; }
+  .filter-row select { flex: 1; min-width: 0; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--soft); }
+  .checks label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .checks input { accent-color: var(--accent); }
+  select {
+    background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-sm);
+    padding: 8px 10px; font: inherit; font-size: 13px;
+  }
+  select:focus { border-color: var(--accent); outline: none; }
+  #count { font-size: 12px; color: var(--soft); text-transform: uppercase; letter-spacing: .06em; }
+  #list { list-style: none; margin: 0; padding: 0 12px 20px; overflow: auto; flex: 1; min-height: 0; }
+  #list li { border-bottom: 1px solid var(--line-soft); }
+  .row {
+    width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 8px; background: none;
+    border: 0; border-radius: 8px; color: inherit; font: inherit; text-align: left; cursor: pointer;
+    transition: background-color .15s ease;
+  }
+  .row:hover { background: var(--panel-2); }
+  .row .dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 10px; }
+  .row-txt { display: flex; flex-direction: column; min-width: 0; }
+  .row-txt b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-txt small { color: var(--soft); font-size: 12px; }
+  .group {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    padding: 16px 8px 6px; border-bottom: 0 !important;
+  }
+  .group-name { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
+  .group-count { font-size: 12px; color: var(--soft); }
+  .empty { padding: 18px 8px; color: var(--soft); font-size: 14px; }
+  .mapwrap { position: relative; flex: 1; min-width: 0; }
+  #map { position: absolute; inset: 0; background: #0f1115; }
+  #map.picking { cursor: crosshair; }
+  .pin { background: none; border: 0; }
+
+  /* Formular als Overlay */
+  #add { position: absolute; left: 12px; bottom: 12px; width: 320px; max-width: calc(100% - 24px); z-index: 500;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px;
+    box-shadow: 0 12px 32px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 12px;
+  }
+  #add[hidden] { display: none; }
+  #add h2 { margin: 0; font-size: 15px; }
+  #add .field { display: flex; flex-direction: column; gap: 5px; }
+  #add label { font-size: 12px; color: var(--soft); text-transform: uppercase; letter-spacing: .05em; }
+  #add input, #add textarea, #add select, #cities input, #auth input {
+    background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px;
+    color: var(--ink); font: inherit; font-size: 14px; width: 100%;
+    transition: border-color .15s ease;
+  }
+  #add input:focus, #add textarea:focus, #add select:focus, #cities input:focus, #auth input:focus {
+    border-color: var(--accent); outline: none;
+  }
+  #add textarea { resize: vertical; min-height: 62px; }
+  #add .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #add .actions { display: flex; gap: 8px; }
+  #add .actions .btn { flex: 1; padding: 11px 14px; font-size: 15px; }
+  .hint { font-size: 12px; color: var(--accent); min-height: 16px; margin: 0; }
+  .err { font-size: 13px; color: #ff8a80; min-height: 16px; margin: 0; }
+
+  /* ---------- Anmelde-Overlay ---------- */
+  #auth { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; }
+  #auth[hidden] { display: none; }
+  #auth .backdrop { position: absolute; inset: 0; background: rgba(6,8,11,.72); }
+  #auth .card {
+    position: relative; width: 100%; max-width: 380px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 16px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.6);
+  }
+  #auth h2 { margin: 0; font-size: 20px; }
+  #auth .field { display: flex; flex-direction: column; gap: 6px; }
+  #auth label { font-size: 12px; color: var(--soft); text-transform: uppercase; letter-spacing: .05em; }
+  #auth .tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--line); }
+  #auth .tab {
+    background: none; border: 0; padding: 0 0 10px; color: var(--soft); font: inherit; font-weight: 600;
+    cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  #auth .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+  #auth .close { position: absolute; top: 12px; right: 12px; background: none; border: 0; color: var(--soft); font-size: 22px; line-height: 1; cursor: pointer; padding: 4px 8px; }
+  #auth .close:hover { color: var(--ink); }
+  #auth .switch { font-size: 13px; color: var(--soft); margin: 0; }
+  #auth .switch button { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; padding: 0; text-decoration: underline; }
+  .note-box { font-size: 12px; color: var(--soft); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 0; }
+
+  /* Leaflet an dunkles Design */
+  .leaflet-container { background: #0f1115; font: inherit; }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--panel); color: var(--ink); }
+  .leaflet-popup-content-wrapper { border-radius: 10px; border: 1px solid var(--line); }
+  .leaflet-container a.leaflet-popup-close-button { color: var(--soft); }
+  .leaflet-control-attribution { background: rgba(18,20,23,.82) !important; color: #b8c0c8; font-size: 11px; padding: 2px 6px; border-radius: 6px 0 0 0; }
+  .leaflet-bottom.leaflet-right { margin-bottom: 0; }
+  .leaflet-control-zoom { margin: 0 10px 10px 0 !important; }
+  .leaflet-control-attribution a { color: #cfd6dd; }
+  .leaflet-bar a { background: var(--panel); color: var(--ink); border-color: var(--line); }
+  .leaflet-bar a:hover { background: var(--panel-2); }
+  .pp { min-width: 190px; }
+  .pp-tag { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--c); margin-bottom: 4px; }
+  .pp-name { display: block; font-size: 15px; }
+  .pp-note { margin: 6px 0 0; font-size: 13px; color: var(--soft); }
+  .pp-coords { margin-top: 8px; font: 12px ui-monospace, monospace; color: var(--soft); }
+  .pp-actions { margin-top: 8px; display: flex; gap: 12px; font-size: 13px; }
+  .pp-actions a { color: var(--accent); }
+  .link-danger { background: none; border: 0; padding: 0; color: #ff8a80; cursor: pointer; font: inherit; font-size: 13px; }
+  .link-btn { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; font-size: 13px; text-decoration: underline; }
+
+
+  /* ---------- Kommentare im Popup ---------- */
+  .pp { max-width: 260px; }
+  .cm-box { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
+  .cm-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--soft); display: flex; gap: 6px; align-items: baseline; }
+  .cm-count { color: var(--accent); }
+  .cm-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow: auto; }
+  .cm { font-size: 12.5px; }
+  .cm-head { display: flex; gap: 6px; align-items: baseline; }
+  .cm-head b { font-weight: 600; color: var(--ink); }
+  .cm-head span { font-size: 10.5px; color: var(--faint); }
+  .cm-text { margin: 2px 0 0; color: var(--soft); line-height: 1.35; word-break: break-word; }
+  .cm.mine .cm-head b { color: var(--accent); }
+  .cm-del { font-size: 11px; margin-top: 2px; }
+  .cm-empty { font-size: 12px; color: var(--faint); }
+  .cm-form { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .cm-input {
+    background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm);
+    padding: 7px 9px; color: var(--ink); font: inherit; font-size: 12.5px; resize: vertical; min-height: 46px;
+  }
+  .cm-input:focus { border-color: var(--accent); outline: none; }
+  .cm-login { margin: 8px 0 0; font-size: 12px; color: var(--soft); }
+
+  /* ---------- Städte-Overlay ---------- */
+  #cities { position: absolute; inset: 0; z-index: 700; display: grid; place-items: center; padding: 16px; }
+  #cities[hidden] { display: none; }
+  #cities .card {
+    width: 100%; max-width: 380px; max-height: 78%; display: flex; flex-direction: column; gap: 12px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.6);
+  }
+  .cities-head { display: flex; align-items: center; justify-content: space-between; }
+  .cities-head h2 { margin: 0; font-size: 17px; }
+  #cities .close { background: none; border: 0; color: var(--soft); font-size: 22px; line-height: 1; cursor: pointer; padding: 2px 8px; border-radius: 6px; }
+  #cities .close:hover { color: var(--ink); }
+  .city-list { list-style: none; margin: 0; padding: 0; overflow: auto; min-height: 0; }
+  .city-list li { border-bottom: 1px solid var(--line-soft); }
+  .city-list li:last-child { border-bottom: 0; }
+  .city-btn {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: none; border: 0; border-radius: 8px; padding: 10px 8px; color: inherit; font: inherit; cursor: pointer; text-align: left;
+  }
+  .city-btn { transition: background-color .15s ease; }
+  .city-btn:hover { background: var(--panel-2); }
+  .city-btn b { font-weight: 600; }
+  .city-btn small { color: var(--soft); font-size: 12px; display: block; }
+  .city-count { font-size: 12px; color: var(--accent); white-space: nowrap; }
+  .city-none { padding: 12px 8px; color: var(--soft); font-size: 13px; }
+
+  /* Städte-Namen auf der Karte */
+  .city-label {
+    background: none; border: 0; pointer-events: none;
+    font: 600 11px/1.1 var(--sans); color: #fff; letter-spacing: .06em; text-transform: uppercase;
+    text-shadow: 0 1px 2px #000, 0 0 5px rgba(0,0,0,.85), 0 1px 0 #000;
+    white-space: nowrap;
+  }
+  .city-label.small { font-size: 9.5px; font-weight: 500; color: #e3e8ee; letter-spacing: .05em; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+
+  @media (max-width: 760px) {
+    .features { grid-template-columns: 1fr; }
+    #home main { padding: 36px 20px 48px; }
+    #home .top { padding: 14px 16px; }
+    #home .who { gap: 8px; font-size: 13px; }
+    #app { flex-direction: column; height: auto; min-height: 100%; }
+    /* Karte auf Handy: feste Höhe, sonst fällt sie auf einen Streifen zusammen */
+    .mapwrap { order: 1; flex: 0 0 auto; height: 55vh; min-height: 320px; }
+    #map { position: absolute; inset: 0; }
+    .leaflet-control-zoom { margin: 0 8px 56px 0 !important; }
+    #side { order: 2; width: 100%; flex: 1 1 auto; border-right: 0; border-top: 1px solid var(--line); }
+    #side header { padding: 14px 16px 8px; }
+    .controls { padding: 0 16px 10px; }
+    #list { overflow: visible; }
+    #add { position: fixed; left: 12px; right: 12px; bottom: 12px; width: auto; max-height: 80vh; overflow: auto; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ Menü-Seite ============ -->
+<div id="home">
+  <div class="top">
+    <div class="brand">Lost <span>Places</span></div>
+    <div class="who" id="whoGuest">
+      <a href="#" id="lnkLogin" class="top-link">Anmelden</a>
+      <a href="#" id="lnkRegister" class="btn ghost small">Konto erstellen</a>
+    </div>
+    <div class="who" id="whoUser" hidden>
+      <span class="avatar" id="avatar">?</span>
+      <span class="name">Angemeldet als <b id="homeUser"></b></span>
+      <button type="button" class="btn ghost small" id="btnLogout">Abmelden</button>
+    </div>
+  </div>
+
+  <main>
+    <h1>Vergessene Orte <em>auf deiner Karte</em>.</h1>
+    <p class="lead">Schau dir verlassene Orte im Satellitenbild an und trag eigene Lost Places ein – mit Kategorie, Notiz und Position.</p>
+
+    <div class="actions">
+      <button type="button" class="btn big" id="btnOpenMap">🗺 Karte öffnen</button>
+    </div>
+
+    <div class="features">
+      <div class="feature">
+        <h3>🛰 Satellit &amp; Straßen</h3>
+        <p>Umschaltbare Ebenen bis Zoomstufe 20 – Details werden beim Hineinzoomen scharf nachgeladen.</p>
+      </div>
+      <div class="feature">
+        <h3>📍 Eigene Orte</h3>
+        <p>Tippe auf die Karte, vergib Name und Kategorie – dein Ort erscheint sofort als Pin.</p>
+      </div>
+      <div class="feature">
+        <h3>👤 Dein Konto</h3>
+        <p>Angemeldet bleiben deine Orte in deinem Konto – auf diesem Gerät gespeichert.</p>
+      </div>
+    </div>
+  </main>
+
+  <footer>Luftbild: Esri World Imagery · Karte: OpenStreetMap-Mitwirkende (ODbL) · Leaflet (MIT)</footer>
+</div>
+
+<!-- ============ Karten-Ansicht ============ -->
+<div id="app" hidden>
+  <aside id="side">
+    <header>
+      <div class="side-top">
+        <div class="brand">Lost <span>Places</span></div>
+        <button type="button" class="btn ghost small" id="btnBack">← Menü</button>
+      </div>
+      <p class="sub" id="sideUser">Nicht angemeldet</p>
+      <button type="button" class="btn ghost small" id="sideLogin">Anmelden / Konto</button>
+    </header>
+
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Kartenansicht">
+        <button type="button" data-base="street" aria-pressed="true">🗺 OSM-Karte</button>
+        <button type="button" data-base="sat" aria-pressed="false">🛰 Satellit</button>
+      </div>
+
+      <button type="button" class="btn ghost" id="btnCity" title="Stadt wählen">🏙 <span id="cityLabel">Stadt wählen</span></button>
+
+      <button type="button" class="btn" id="btnAdd">＋ Ort hinzufügen</button>
+
+      <div class="checks">
+        <label><input type="checkbox" id="chk-demo" checked> Beispiel-Orte</label>
+        <label><input type="checkbox" id="chk-mine" checked> Meine Orte</label>
+      </div>
+
+      <div class="filter-row">
+        <select id="f-all" aria-label="Nach Kategorie filtern">
+          <option value="alle">Alle Kategorien</option>
+          <option value="ruine">Ruine</option>
+          <option value="bunker">Bunker</option>
+          <option value="industrie">Industrie</option>
+          <option value="verkehr">Verkehr</option>
+          <option value="gelände">Gelände</option>
+          <option value="sonstiges">Sonstiges</option>
+        </select>
+        <button type="button" class="btn ghost small" id="btnExport" title="Eigene Orte als JSON speichern">Export</button>
+      </div>
+      <span id="count"></span>
+    </div>
+
+    <ul id="list"></ul>
+  </aside>
+
+  <div class="mapwrap">
+    <div id="map"></div>
+
+    <!-- Städte-Overlay -->
+    <div id="cities" hidden role="dialog" aria-modal="true" aria-labelledby="citiesTitle">
+      <div class="card">
+        <div class="cities-head">
+          <h2 id="citiesTitle">Stadt wählen</h2>
+          <button type="button" class="close" id="citiesClose" aria-label="Schließen">×</button>
+        </div>
+        <input id="citySearch" type="search" placeholder="Stadt suchen …" autocomplete="off" aria-label="Stadt suchen">
+        <ul id="cityList" class="city-list"></ul>
+        <p class="sub" id="cityHint">Tippe auf eine Stadt – die Karte springt hin und zeigt nur deren Lost Places.</p>
+      </div>
+    </div>
+
+    <form id="add" hidden autocomplete="off">
+      <h2>Neuer Lost Place</h2>
+      <p class="hint" id="addHint"></p>
+      <div class="field">
+        <label for="f-name">Name</label>
+        <input id="f-name" maxlength="80" placeholder="z. B. Alte Fabrik" autocomplete="off">
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="f-cat">Kategorie</label>
+          <select id="f-cat"></select>
+        </div>
+        <div class="field">
+          <label for="f-lat">Breite</label>
+          <input id="f-lat" inputmode="decimal" placeholder="aus Karte" readonly>
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-lon">Länge</label>
+        <input id="f-lon" inputmode="decimal" placeholder="aus Karte" readonly>
+      </div>
+      <div class="field">
+        <label for="f-note">Notiz (optional)</label>
+        <textarea id="f-note" maxlength="300" placeholder="Was gibt es zu sehen? Zugang?"></textarea>
+      </div>
+      <p class="err" id="formError" role="alert"></p>
+      <div class="actions">
+        <button type="submit" class="btn">Speichern</button>
+        <button type="button" class="btn ghost" id="btnCancel">Abbrechen</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ Anmelde-Overlay ============ -->
+<div id="auth" hidden role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="backdrop" id="authBackdrop"></div>
+  <div class="card">
+    <button type="button" class="close" id="authClose" aria-label="Schließen">×</button>
+    <h2 id="authTitle">Anmelden</h2>
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab" id="tabLogin" role="tab" aria-selected="true">Anmelden</button>
+      <button type="button" class="tab" id="tabRegister" role="tab" aria-selected="false">Konto erstellen</button>
+    </div>
+
+    <form id="formLogin" autocomplete="off" novalidate>
+      <div class="field">
+        <label for="loginName">Name oder E-Mail</label>
+        <input id="loginName" name="username" autocomplete="username" placeholder="z. B. Alex">
+      </div>
+      <div class="field">
+        <label for="loginPass">Passwort</label>
+        <input id="loginPass" type="password" name="password" autocomplete="current-password" placeholder="••••••••">
+      </div>
+      <p class="err" id="loginErr" role="alert"></p>
+      <button type="submit" class="btn wide">Anmelden</button>
+      <p class="switch">Noch kein Konto? <button type="button" id="toRegister">Jetzt erstellen</button></p>
+    </form>
+
+    <form id="formRegister" autocomplete="off" novalidate hidden>
+      <div class="field">
+        <label for="regName">Name</label>
+        <input id="regName" name="username" autocomplete="username" placeholder="Dein Name">
+      </div>
+      <div class="field">
+        <label for="regPass">Passwort (mind. 6 Zeichen)</label>
+        <input id="regPass" type="password" autocomplete="new-password" placeholder="••••••••">
+      </div>
+      <div class="field">
+        <label for="regPass2">Passwort wiederholen</label>
+        <input id="regPass2" type="password" autocomplete="new-password" placeholder="••••••••">
+      </div>
+      <p class="err" id="regErr" role="alert"></p>
+      <button type="submit" class="btn wide">Konto erstellen</button>
+      <p class="switch">Schon registriert? <button type="button" id="toLogin">Anmelden</button></p>
+    </form>
+
+    <p class="note-box">Konto wird nur auf diesem Gerät gespeichert (Demo ohne Server). Für ein echtes Konto braucht es ein Backend.</p>
+  </div>
+</div>
+
+<script src="places-data.js"></script>
+<script src="assets/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
